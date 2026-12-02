@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f1220">
+<title>Счётчик клиентов</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    font-family:-apple-system,'Segoe UI',Roboto,Arial,sans-serif;
+    background:linear-gradient(160deg,#0f1220 0%,#1a1040 55%,#0f1220 100%);
+    color:#eef0ff; min-height:100vh; padding:16px 14px 40px;
+    user-select:none; -webkit-user-select:none;
+  }
+  h1 { text-align:center; font-size:20px; font-weight:800; letter-spacing:1px; margin:6px 0 2px; }
+  .week { text-align:center; font-size:13px; color:#9aa0d0; margin-bottom:16px; }
+  .cards { display:flex; flex-direction:column; gap:14px; max-width:480px; margin:0 auto; }
+  .card {
+    position:relative; border-radius:22px; padding:22px 18px 18px;
+    text-align:center; cursor:pointer; overflow:hidden;
+    transition:transform .08s ease, box-shadow .15s ease;
+    box-shadow:0 10px 30px rgba(0,0,0,.45);
+  }
+  .card:active { transform:scale(.96); }
+  .card .label { font-size:26px; font-weight:900; letter-spacing:2px; }
+  .card .num  { font-size:72px; font-weight:900; line-height:1.05; margin:6px 0 4px;
+                font-variant-numeric:tabular-nums; }
+  .card .perweek { font-size:13px; opacity:.75; }
+  .card-check {
+    background:linear-gradient(160deg,#173a2c,#0d5c3f);
+    box-shadow:0 0 34px rgba(0,200,120,.28), inset 0 0 24px rgba(0,255,160,.06);
+    border:1px solid rgba(0,255,160,.25);
+  }
+  .card-release {
+    background:linear-gradient(160deg,#3a1730,#7a1040);
+    box-shadow:0 0 34px rgba(255,60,140,.28), inset 0 0 24px rgba(255,120,200,.06);
+    border:1px solid rgba(255,80,170,.25);
+  }
+  .pop {
+    position:absolute; left:50%; top:14px; transform:translateX(-50%);
+    font-size:22px; font-weight:800; opacity:0; pointer-events:none;
+  }
+  .pop.show { animation:fly .6s ease-out; }
+  @keyframes fly { 0%{opacity:1; transform:translate(-50%,0);} 100%{opacity:0; transform:translate(-50%,-46px);} }
+  .toast {
+    position:absolute; right:12px; top:12px; font-size:13px; font-weight:800;
+    padding:5px 10px; border-radius:10px; background:#0f1220cc; border:1px solid #ffffff22;
+    opacity:0; pointer-events:none; transition:opacity .25s;
+  }
+  .toast.show { opacity:1; }
+  .btnrow { display:flex; gap:10px; justify-content:center; margin:22px 0 8px; flex-wrap:wrap; }
+  .btn {
+    border:none; border-radius:14px; padding:13px 18px; font-size:15px; font-weight:800;
+    cursor:pointer; color:#fff; letter-spacing:.4px;
+  }
+  .btn:active { transform:scale(.95); }
+  .btn-reset { background:linear-gradient(140deg,#7a2a10,#a33a10); }
+  .btn-last  { background:#2a2f52; }
+  .hint { text-align:center; font-size:12px; color:#8a90c0; margin-bottom:14px; }
+
+  .section { max-width:480px; margin:18px auto 0; }
+  .section h2 { font-size:15px; letter-spacing:.6px; margin-bottom:10px; color:#cdd2ff; }
+  .week-card {
+    background:#ffffff0d; border:1px solid #ffffff1c; border-radius:16px;
+    padding:12px 14px; margin-bottom:10px;
+  }
+  .week-card .dates { font-weight:800; font-size:14px; margin-bottom:6px; }
+  .week-card .row { display:flex; justify-content:space-between; font-size:14px; padding:2px 0; color:#c8cdf5; }
+  .week-card .row b { color:#fff; font-variant-numeric:tabular-nums; }
+  .empty { text-align:center; color:#7a80b0; font-size:13px; padding:10px; }
+  .confirm {
+    display:none; max-width:480px; margin:14px auto 0; text-align:center;
+    background:#3a1730; border:1px solid #ff80b0aa; border-radius:16px; padding:14px;
+  }
+  .confirm.show { display:block; }
+  .confirm p { font-size:14px; margin-bottom:10px; }
+  .confirm .btnrow { margin:0; }
+</style>
+</head>
+<body>
+  <h1>СЧЁТ КЛИЕНТОВ</h1>
+  <div class="week" id="weekLabel"></div>
+
+  <div class="cards">
+    <div class="card card-check" id="btnCheck">
+      <div class="pop" id="popCheck">+1</div>
+      <div class="label">CHECKLIST</div>
+      <div class="num" id="numCheck">0</div>
+      <div class="perweek">нажатий за неделю</div>
+      <div class="toast" id="tstCheck">−1</div>
+    </div>
+    <div class="card card-release" id="btnRelease">
+      <div class="pop" id="popRelease">+1</div>
+      <div class="label">RELEASE</div>
+      <div class="num" id="numRelease">0</div>
+      <div class="perweek">нажатий за неделю</div>
+      <div class="toast" id="tstRelease">−1</div>
+    </div>
+  </div>
+
+  <div class="btnrow">
+    <button class="btn btn-last" id="btnUndo">↩ Отменить последнее</button>
+    <button class="btn btn-reset" id="btnReset">Сбросить неделю</button>
+  </div>
+  <div class="hint">Нажатия сохраняются в телефоне сами</div>
+
+  <div class="confirm" id="confirmBox">
+    <p>Завершить неделю? Счётчики уйдут в архив, цифры обнулятся.</p>
+    <div class="btnrow">
+      <button class="btn btn-reset" id="btnYes">Да, в архив</button>
+      <button class="btn btn-last" id="btnNo">Отмена</button>
+    </div>
+  </div>
+
+  <div class="section">
+    <h2>Архив недель</h2>
+    <div id="archive"></div>
+  </div>
+
+<script>
+const K_COUNTS='cnt2', K_WEEK='wk2', K_ARCH='arch2';
+const months=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+
+function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } }
+let counts=load(K_COUNTS,{check:0,release:0});
+let week=load(K_WEEK,null);
+let arch=load(K_ARCH,[]);
+
+let history=[];
+try{ history=JSON.parse(localStorage.getItem('hist2'))||[]; }catch(e){}
+
+function mondayOf(d){ const x=new Date(d); const day=(x.getDay()+6)%7; x.setDate(x.getDate()-day); x.setHours(0,0,0,0); return x; }
+function fmt(d){ return d.getDate()+' '+months[d.getMonth()]; }
+function curWeek(){ const now=new Date(); const m=mondayOf(now); const s=new Date(m); s.setDate(s.getDate()+6); return {start:m.getTime(), end:s.getTime()}; }
+function sameWeek(w){ if(!w) return false; const c=curWeek(); return w.start===c.start; }
+if(!sameWeek(week)){ week=curWeek(); try{ save(K_WEEK,week); saveWeekCounts(); }catch(e){} }
+
+function save(k,v){ localStorage.setItem(k,JSON.stringify(v)); }
+function saveWeekCounts(){ try{ save(K_COUNTS,counts); }catch(e){} }
+function saveHistory(){ try{ localStorage.setItem('hist2',JSON.stringify(history)); }catch(e){} }
+
+function render(){
+  document.getElementById('numCheck').textContent=counts.check;
+  document.getElementById('numRelease').textContent=counts.release;
+  const m=new Date(week.start), s=new Date(week.end);
+  document.getElementById('weekLabel').textContent='Неделя: '+fmt(m)+' — '+fmt(s);
+  const box=document.getElementById('archive');
+  if(!arch.length){ box.innerHTML='<div class="empty">Пока пусто — архив появится после «Сбросить неделю»</div>'; return; }
+  box.innerHTML='';
+  [...arch].reverse().forEach(w=>{
+    const div=document.createElement('div'); div.className='week-card';
+    const st=new Date(w.start), en=new Date(w.end);
+    div.innerHTML='<div class="dates">'+fmt(st)+' — '+fmt(en)+'</div>'
+      +'<div class="row"><span>Checklist</span><b>'+w.check+'</b></div>'
+      +'<div class="row"><span>Release</span><b>'+w.release+'</b></div>'
+      +'<div class="row"><span>Всего</span><b>'+(w.check+w.release)+'</b></div>';
+    box.appendChild(div);
+  });
+}
+
+function pop(id,tid){
+  const p=document.getElementById(id); p.classList.remove('show'); void p.offsetWidth; p.classList.add('show');
+  const t=document.getElementById(tid); t.classList.remove('show'); void t.offsetWidth;
+}
+function tap(which){
+  counts[which]++;
+  document.getElementById(which==='check' ? 'numCheck' : 'numRelease').textContent = counts[which];
+  history.push(which);        // ИЗМЕНЕНО: запоминаем каждое нажатие для отмены
+  saveHistory();              // ИЗМЕНЕНО: сохраняем историю в память
+  try{ saveWeekCounts(); }catch(e){}
+  if(which==='check') pop('popCheck');
+  else pop('popRelease');
+  try{ render(); }catch(e){}
+}
+document.getElementById('btnCheck').addEventListener('click',()=>tap('check'));
+document.getElementById('btnRelease').addEventListener('click',()=>tap('release'));
+
+function undo(){
+  if(!history.length) return;
+  const last=history.pop();
+  if(counts[last]>0) counts[last]--;
+  saveHistory();
+  saveWeekCounts();
+  document.getElementById(last==='check' ? 'numCheck' : 'numRelease').textContent = counts[last];
+  pop(last==='check' ? 'popCheck' : 'popRelease', last==='check' ? 'tstCheck' : 'tstRelease');
+  try{ render(); }catch(e){}
+}
+document.getElementById('btnUndo').addEventListener('click',undo);
+
+const cbox=document.getElementById('confirmBox');
+document.getElementById('btnReset').addEventListener('click',()=>cbox.classList.add('show'));
+document.getElementById('btnNo').addEventListener('click',()=>cbox.classList.remove('show'));
+document.getElementById('btnYes').addEventListener('click',()=>{
+  try{
+    arch.push({start:week.start,end:week.end,check:counts.check,release:counts.release});
+    save(K_ARCH,arch);
+  }catch(e){}
+  counts={check:0,release:0}; history=[];
+  saveWeekCounts(); saveHistory();
+  week=curWeek();
+  try{ save(K_WEEK,week); }catch(e){}
+  document.getElementById('numCheck').textContent=0;
+  document.getElementById('numRelease').textContent=0;
+  cbox.classList.remove('show');
+  try{ render(); }catch(e){}
+});
+
+// долгий тап по цифре — тоже отмена (на всякий случай)
+document.getElementById('btnCheck').addEventListener('contextmenu',e=>{e.preventDefault();undo();});
+document.getElementById('btnRelease').addEventListener('contextmenu',e=>{e.preventDefault();undo();});
+
+render();
+</script>
+</body>
+</html>
