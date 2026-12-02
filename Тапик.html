@@ -38,6 +38,13 @@
     box-shadow:0 0 34px rgba(255,60,140,.28), inset 0 0 24px rgba(255,120,200,.06);
     border:1px solid rgba(255,80,170,.25);
   }
+  .card-telegram {
+    background:linear-gradient(160deg,#123a5c,#1b6fa8);
+    box-shadow:0 0 34px rgba(60,180,255,.28), inset 0 0 24px rgba(120,220,255,.06);
+    border:1px solid rgba(120,220,255,.25);
+  }
+  .card .label { font-size:26px; font-weight:900; letter-spacing:2px; }
+  .card-telegram .label { font-size:20px; }
   .pop {
     position:absolute; left:50%; top:14px; transform:translateX(-50%);
     font-size:22px; font-weight:800; opacity:0; pointer-events:none;
@@ -98,6 +105,13 @@
       <div class="perweek">нажатий за неделю</div>
       <div class="toast" id="tstRelease">−1</div>
     </div>
+    <div class="card card-telegram" id="btnTg">
+      <div class="pop" id="popTg">+1</div>
+      <div class="label">В TELEGRAM</div>
+      <div class="num" id="numTg">0</div>
+      <div class="perweek">нажатий за неделю</div>
+      <div class="toast" id="tstTg">−1</div>
+    </div>
   </div>
 
   <div class="btnrow">
@@ -120,16 +134,16 @@
   </div>
 
 <script>
-const K_COUNTS='cnt2', K_WEEK='wk2', K_ARCH='arch2';
+const K_COUNTS='cnt3', K_WEEK='wk3', K_ARCH='arch3';
 const months=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 
 function load(k,d){ try{ return JSON.parse(localStorage.getItem(k)) ?? d; }catch(e){ return d; } }
-let counts=load(K_COUNTS,{check:0,release:0});
+let counts=load(K_COUNTS,{check:0,release:0,tg:0});
 let week=load(K_WEEK,null);
 let arch=load(K_ARCH,[]);
 
 let history=[];
-try{ history=JSON.parse(localStorage.getItem('hist2'))||[]; }catch(e){}
+try{ history=JSON.parse(localStorage.getItem('hist3'))||[]; }catch(e){}
 
 function mondayOf(d){ const x=new Date(d); const day=(x.getDay()+6)%7; x.setDate(x.getDate()-day); x.setHours(0,0,0,0); return x; }
 function fmt(d){ return d.getDate()+' '+months[d.getMonth()]; }
@@ -139,11 +153,12 @@ if(!sameWeek(week)){ week=curWeek(); try{ save(K_WEEK,week); saveWeekCounts(); }
 
 function save(k,v){ localStorage.setItem(k,JSON.stringify(v)); }
 function saveWeekCounts(){ try{ save(K_COUNTS,counts); }catch(e){} }
-function saveHistory(){ try{ localStorage.setItem('hist2',JSON.stringify(history)); }catch(e){} }
+function saveHistory(){ try{ localStorage.setItem('hist3',JSON.stringify(history)); }catch(e){} }
 
 function render(){
   document.getElementById('numCheck').textContent=counts.check;
   document.getElementById('numRelease').textContent=counts.release;
+  document.getElementById('numTg').textContent=counts.tg;
   const m=new Date(week.start), s=new Date(week.end);
   document.getElementById('weekLabel').textContent='Неделя: '+fmt(m)+' — '+fmt(s);
   const box=document.getElementById('archive');
@@ -155,7 +170,8 @@ function render(){
     div.innerHTML='<div class="dates">'+fmt(st)+' — '+fmt(en)+'</div>'
       +'<div class="row"><span>Checklist</span><b>'+w.check+'</b></div>'
       +'<div class="row"><span>Release</span><b>'+w.release+'</b></div>'
-      +'<div class="row"><span>Всего</span><b>'+(w.check+w.release)+'</b></div>';
+      +'<div class="row"><span>Telegram</span><b>'+w.tg+'</b></div>'
+      +'<div class="row"><span>Всего</span><b>'+(w.check+w.release+w.tg)+'</b></div>';
     box.appendChild(div);
   });
 }
@@ -166,16 +182,18 @@ function pop(id,tid){
 }
 function tap(which){
   counts[which]++;
-  document.getElementById(which==='check' ? 'numCheck' : 'numRelease').textContent = counts[which];
-  history.push(which);        // ИЗМЕНЕНО: запоминаем каждое нажатие для отмены
-  saveHistory();              // ИЗМЕНЕНО: сохраняем историю в память
+  document.getElementById(which==='check' ? 'numCheck' : which==='release' ? 'numRelease' : 'numTg').textContent = counts[which];
+  history.push(which);
+  saveHistory();
   try{ saveWeekCounts(); }catch(e){}
-  if(which==='check') pop('popCheck');
-  else pop('popRelease');
+  if(which==='check') pop('popCheck','tstCheck');
+  else if(which==='release') pop('popRelease','tstRelease');
+  else pop('popTg','tstTg');
   try{ render(); }catch(e){}
 }
 document.getElementById('btnCheck').addEventListener('click',()=>tap('check'));
 document.getElementById('btnRelease').addEventListener('click',()=>tap('release'));
+document.getElementById('btnTg').addEventListener('click',()=>tap('tg'));
 
 function undo(){
   if(!history.length) return;
@@ -183,8 +201,9 @@ function undo(){
   if(counts[last]>0) counts[last]--;
   saveHistory();
   saveWeekCounts();
-  document.getElementById(last==='check' ? 'numCheck' : 'numRelease').textContent = counts[last];
-  pop(last==='check' ? 'popCheck' : 'popRelease', last==='check' ? 'tstCheck' : 'tstRelease');
+  document.getElementById(last==='check' ? 'numCheck' : last==='release' ? 'numRelease' : 'numTg').textContent = counts[last];
+  pop(last==='check' ? 'popCheck' : last==='release' ? 'popRelease' : 'popTg',
+      last==='check' ? 'tstCheck' : last==='release' ? 'tstRelease' : 'tstTg');
   try{ render(); }catch(e){}
 }
 document.getElementById('btnUndo').addEventListener('click',undo);
@@ -194,15 +213,16 @@ document.getElementById('btnReset').addEventListener('click',()=>cbox.classList.
 document.getElementById('btnNo').addEventListener('click',()=>cbox.classList.remove('show'));
 document.getElementById('btnYes').addEventListener('click',()=>{
   try{
-    arch.push({start:week.start,end:week.end,check:counts.check,release:counts.release});
+    arch.push({start:week.start,end:week.end,check:counts.check,release:counts.release,tg:counts.tg});
     save(K_ARCH,arch);
   }catch(e){}
-  counts={check:0,release:0}; history=[];
+  counts={check:0,release:0,tg:0}; history=[];
   saveWeekCounts(); saveHistory();
   week=curWeek();
   try{ save(K_WEEK,week); }catch(e){}
   document.getElementById('numCheck').textContent=0;
   document.getElementById('numRelease').textContent=0;
+  document.getElementById('numTg').textContent=0;
   cbox.classList.remove('show');
   try{ render(); }catch(e){}
 });
@@ -210,6 +230,7 @@ document.getElementById('btnYes').addEventListener('click',()=>{
 // долгий тап по цифре — тоже отмена (на всякий случай)
 document.getElementById('btnCheck').addEventListener('contextmenu',e=>{e.preventDefault();undo();});
 document.getElementById('btnRelease').addEventListener('contextmenu',e=>{e.preventDefault();undo();});
+document.getElementById('btnTg').addEventListener('contextmenu',e=>{e.preventDefault();undo();});
 
 render();
 </script>
